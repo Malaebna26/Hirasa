@@ -73,8 +73,8 @@
 <section class="noprint">
   <h2>2 · إعدادات الحراسة</h2>
   <div class="row">
-    <label>تاريخ البداية: <input type="date" id="startDate"></label>
-    <label>عدد الأيام: <input type="number" id="numDays" min="1" value="5" style="width:70px"></label>
+    <label>تاريخ البداية: <input type="date" id="startDate" onchange="rebuildExamDays()"></label>
+    <label>عدد الأيام: <input type="number" id="numDays" min="1" value="5" style="width:70px" onchange="rebuildExamDays()"></label>
   </div>
   <div class="row">
     <label>عدد القاعات في الفترة: <input type="number" id="numRooms" min="1" value="4" style="width:70px"></label>
@@ -86,9 +86,9 @@
     <label><input type="checkbox" id="pEvening"> الفترة المسائية</label>
   </div>
   <div class="row">
-    <label style="flex:1">المواد أو الشعب الممتحنة في هذه الفترة (مفصولة بفاصلة): <input id="examSubjects" placeholder="مثال: الرياضيات، 3ت ر" style="width:100%"></label>
   </div>
-  <p class="muted">الأساتذة الذين مادتهم أو شعبتهم ضمن هذه القائمة لن يُكلَّفوا بالحراسة في الفترة.</p>
+  <p class="muted">المواد أو الشعب الممتحنة لكل يوم (مفصولة بفاصلة). أساتذتها يُستبعدون من حراسة ذلك اليوم فقط:</p>
+  <div id="examDays"></div>
   <div class="row">
     <button onclick="generate()">توليد الجدول</button>
     <button class="light" onclick="window.print()">طباعة</button>
@@ -119,6 +119,39 @@ function isExcluded(t, examSet) {
   if (examSet.size === 0) return false;
   if (examSet.has(t.subject)) return true;
   return splitList(t.classes).some(c => examSet.has(c));
+}
+
+// تنسيق التاريخ محلياً (لا toISOString، لأنه يحوّل إلى UTC ويُنقص يوماً في المناطق الموجبة مثل الجزائر)
+function isoOf(dt) {
+  return [dt.getFullYear(), String(dt.getMonth()+1).padStart(2,"0"), String(dt.getDate()).padStart(2,"0")].join("-");
+}
+
+function rebuildExamDays() {
+  const box = document.getElementById("examDays");
+  const start = document.getElementById("startDate").value;
+  const num = parseInt(document.getElementById("numDays").value) || 1;
+  if (!start) { box.innerHTML = '<p class="muted">اختر تاريخ البداية لعرض الأيام.</p>'; return; }
+  const base = new Date(start + "T00:00:00");
+  data.examByDay = data.examByDay || {};
+  let html = "";
+  for (let d = 0; d < num; d++) {
+    const dt = new Date(base); dt.setDate(base.getDate() + d);
+    const iso = isoOf(dt);
+    const val = (data.examByDay[iso] || []).join("، ");
+    html += `<div class="row"><span style="min-width:110px">${iso}</span>
+      <input data-day="${iso}" value="${esc(val)}" placeholder="مثال: الرياضيات، 3ت ر" style="flex:1" oninput="saveExamDay(this)"></div>`;
+  }
+  box.innerHTML = html;
+}
+
+function saveExamDay(input) {
+  data.examByDay = data.examByDay || {};
+  data.examByDay[input.dataset.day] = splitList(input.value);
+  save();
+}
+
+function dayExamList(iso) {
+  return (data.examByDay && data.examByDay[iso]) || [];
 }
 
 function renderTeachers() {
@@ -172,7 +205,6 @@ function generate() {
     if (!confirm(`المطلوب ${needed} أستاذاً في الفترة الواحدة، والمتوفر ${data.teachers.length}. متابعة بتوزيع ناقص؟`)) return;
   }
 
-  const examSet = new Set(splitList(document.getElementById("examSubjects").value));
   const counts = {};
   data.teachers.forEach(t => counts[t.id] = 0);
   const schedule = [];
@@ -180,6 +212,8 @@ function generate() {
 
   for (let d = 0; d < numDays; d++) {
     const date = new Date(base); date.setDate(base.getDate() + d);
+    const iso = isoOf(date);
+    const examSet = new Set(dayExamList(iso));
     const dayPeriods = [];
     for (const pName of periods) {
       // استبعاد أساتذة المادة أو الشعبة الممتحنة، ثم ترتيب الباقين حسب الأقل حراسة
@@ -189,7 +223,7 @@ function generate() {
       assigned.forEach(id => counts[id]++);
       dayPeriods.push({ name: pName, assigned, rooms, perRoom, reserve, short: eligible.length < needed });
     }
-    schedule.push({ date: date.toISOString().slice(0,10), periods: dayPeriods });
+    schedule.push({ date: iso, periods: dayPeriods });
   }
 
   data.schedule = schedule;
@@ -327,6 +361,7 @@ function importFile(file) {
 }
 
 loadHeader();
+rebuildExamDays();
 renderTeachers();
 renderSchedule();
 </script>
