@@ -258,3 +258,160 @@ def export_xlsx(path: str, header: dict, teachers: list[Teacher], schedule: list
     ws.page_setup.fitToHeight = 0
     ws.print_title_rows = f"{head_row}:{head_row}"
     wb.save(path)
+
+
+# ---------------------------------------------------------------------------
+# عرض حسب الأستاذ و تصدير PDF
+# ---------------------------------------------------------------------------
+
+def teacher_rows(teachers: list[Teacher], schedule: list[dict], settings: Settings) -> dict[str, list[tuple]]:
+    """
+    يعيد لكل أستاذ قائمة حراساته: (التاريخ، الفترة، المكان، المواد الممتحنة).
+    المكان: "قاعة N" أو "احتياط".
+    """
+    rows: dict[str, list[tuple]] = {t.id: [] for t in teachers}
+    for day in schedule:
+        for p in day["periods"]:
+            groups, reserve = layout_rooms(p["assigned"], settings.rooms, settings.per_room)
+            exam = "، ".join(p.get("exam", []))
+            for r, group in enumerate(groups, start=1):
+                for tid in group:
+                    rows.setdefault(tid, []).append((day["date"], p["name"], f"قاعة {r}", exam))
+            for tid in reserve:
+                rows.setdefault(tid, []).append((day["date"], p["name"], "احتياط", exam))
+    for tid in rows:
+        rows[tid].sort(key=lambda x: (x[0], PERIOD_CHOICES.index(x[1]) if x[1] in PERIOD_CHOICES else 9))
+    return rows
+
+
+_FONT_CANDIDATES = [
+    "C:/Windows/Fonts/tahoma.ttf",
+    "C:/Windows/Fonts/arial.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+]
+
+
+def _arabic_shape(text: str) -> str:
+    """يربط الحروف العربية ويعكس الاتجاه. إن لم تتوفر المكتبتان يعيد النص كما هو."""
+    try:
+        import arabic_reshaper
+        from bidi.algorithm import get_display
+    except ImportError:
+        return str(text)
+    return get_display(arabic_reshaper.reshape(str(text)))
+
+
+def export_pdf(path: str, header: dict, teachers: list[Teacher], schedule: list[dict],
+               settings: Settings) -> None:
+    """
+    يصدّر PDF من صفحات:
+    1) الترويسة والجدول الكامل.
+    2) لكل أستاذ كتلة مستقلة بتوقيت حراسته.
+    """
+    from reportlab.lib import colors
+    from reportlab.lib.enums import TA_CENTER, TA_RIGHT
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.lib.units import mm
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+    from reportlab.platypus import (KeepTogether, Paragraph, SimpleDocTemplate,
+                                    Spacer, Table, TableStyle)
+    import os
+
+    font_path = next((p for p in _FONT_CANDIDATES if os.path.exists(p)), None)
+    if font_path is None:
+        raise RuntimeError("لم يُعثر على خط عربي في النظام")
+    pdfmetrics.registerFont(TTFont("Arabic", font_path))
+    FONT = "Arabic"
+
+    def style(size, align=TA_RIGHT, bold=False):
+        return ParagraphStyle(name=f"s{size}{align}{bold}", fontName=FONT, fontSize=size,
+                              leading=size * 1.6, alignment=align)
+
+    s_title = style(15, TA_CENTER)
+    s_center = style(11, TA_CENTER)
+    s_right = style(11, TA_RIGHT)
+    s_cell = style(9, TA_CENTER)
+
+    def P(text, st):
+        return Paragraph(_arabic_shape(text), st)
+
+    def rtl_table(head, body, widths):
+        """جدول RTL: تُعكس الأعمدة لتظهر من اليمين."""
+        head_r = list(reversed(head))
+        body_r = [list(reversed(r)) for r in body]
+        widths_r = list(reversed(widths))
+        data = [[P(h, s_cell) for h in head_r]]
+        for r in body_r:
+            data.append([P(str(c), s_cell) for c in r])
+        t = Table(data, colWidths=widths_r, repeatRows=1)
+        t.setStyle(TableStyle([
+            ("GRID", (0, 0), (-1, -1), 0.4, colors.grey),
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#eaf1f6")),
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+            ("TOPPADDING", (0, 0), (-1, -1), 3),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+        ]))
+        return t
+
+    story = []
+    story.append(P("الجمهورية الجزائرية الديمقراطية الشعبية", s_center))
+    story.append(P("وزارة التربية الوطنية", s_center))
+    story.append(P(f"مديرية التربية لولاية {header.get('wilaya') or '......................'}", s_center))
+    story.append(P(f"المؤسسة: {header.get('school') or '......................'}", s_center))
+    story.append(Spacer(1, 4 * mm))
+    story.append(P(header.get("title") or "جدول حراسة الامتحانات", s_title))
+    if header.get("year"):
+        story.append(P(f"السنة الدراسية: {header['year']}", s_center))
+    story.append(Spacer(1, 6 * mm))
+
+    names = core_names = {t.id: t.name for t in teachers}
+    width = A4[0] - 30 * mm
+    story.append(P("أولاً: الجدول الكامل", style(12, TA_RIGHT)))
+    full_rows = []
+    for day in schedule:
+        for p in day["periods"]:
+            groups, reserve = layout_rooms(p["assigned"], settings.rooms, settings.per_room)
+            exam = "، ".join(p.get("exam", []))
+            for r, group in enumerate(groups, start=1):
+                for tid in group or [None]:
+                    full_rows.append([day["date"], p["name"], exam, f"قاعة {r}", names.get(tid, "—")])
+            for tid in reserve:
+                full_rows.append([day["date"], p["name"], exam, "احتياط", names.get(tid, "—")])
+            if p.get("short"):
+                full_rows.append([day["date"], p["name"], "", "⚠", "عدد الأساتذة غير كافٍ"])
+    if full_rows:
+        story.append(rtl_table(["التاريخ", "الفترة", "المواد الممتحنة", "القاعة", "الأستاذ"],
+                               full_rows,
+                               [width * 0.16, width * 0.12, width * 0.30, width * 0.14, width * 0.28]))
+    else:
+        story.append(P("لا يوجد جدول بعد.", s_right))
+
+    story.append(Spacer(1, 8 * mm))
+    story.append(P("ثانياً: حراسة كل أستاذ", style(12, TA_RIGHT)))
+    story.append(Spacer(1, 3 * mm))
+    per = teacher_rows(teachers, schedule, settings)
+    for t in teachers:
+        block = [P(f"الأستاذ: {t.name}", style(12, TA_RIGHT))]
+        meta = []
+        if t.subject:
+            meta.append(f"المادة: {t.subject}")
+        if t.classes:
+            meta.append(f"الشعب: {t.classes}")
+        if meta:
+            block.append(P("   ".join(meta), s_right))
+        rows = per.get(t.id, [])
+        if rows:
+            body = [[d, p, place, exam or "—"] for d, p, place, exam in rows]
+            block.append(rtl_table(["التاريخ", "الفترة", "المكان", "المواد الممتحنة"], body,
+                                   [width * 0.20, width * 0.15, width * 0.20, width * 0.45]))
+        else:
+            block.append(P("لم يُكلَّف بأي حراسة في هذا الجدول.", s_right))
+        block.append(Spacer(1, 5 * mm))
+        story.append(KeepTogether(block))
+
+    doc = SimpleDocTemplate(path, pagesize=A4, leftMargin=15 * mm, rightMargin=15 * mm,
+                            topMargin=15 * mm, bottomMargin=15 * mm,
+                            title=header.get("title") or "جدول حراسة الامتحانات")
+    doc.build(story)

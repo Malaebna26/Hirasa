@@ -347,7 +347,8 @@ class App(tk.Tk):
         self.sched_tree.pack(fill="both", expand=True)
         bar = ttk.Frame(f)
         bar.pack(fill="x", pady=8)
-        ttk.Button(bar, text="تصدير إلى Excel (جاهز للطباعة)", command=self.export).pack(side="right", padx=4)
+        ttk.Button(bar, text="تصدير PDF (للطباعة)", command=self.export_pdf).pack(side="right", padx=4)
+        ttk.Button(bar, text="تصدير إلى Excel", command=self.export).pack(side="right", padx=4)
 
     def refresh_schedule(self):
         self.sched_tree.delete(*self.sched_tree.get_children())
@@ -367,6 +368,21 @@ class App(tk.Tk):
                     self.sched_tree.insert("", "end", values=(day["date"], p["name"], exam, "احتياط", teacher))
                 if p.get("short"):
                     self.sched_tree.insert("", "end", values=(day["date"], p["name"], "", "⚠", "عدد الأساتذة غير كافٍ"))
+
+    def export_pdf(self):
+        if not self.schedule:
+            messagebox.showwarning("تنبيه", "لا يوجد جدول لتصديره. اضغط «توليد الجدول» أولاً.")
+            return
+        path = filedialog.asksaveasfilename(defaultextension=".pdf", filetypes=[("PDF", "*.pdf")],
+                                            initialfile="جدول_الحراسة.pdf")
+        if not path:
+            return
+        try:
+            core.export_pdf(path, self.collect_header(), self.teachers, self.schedule, self.settings)
+        except Exception as e:  # noqa: BLE001
+            messagebox.showerror("خطأ", f"تعذّر إنشاء PDF:\n{e}")
+            return
+        messagebox.showinfo("تم", f"تم حفظ ملف PDF:\n{path}")
 
     def export(self):
         if not self.schedule:
