@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>جدول حراسة الامتحانات</title>
+<style>
+  body { font-family: Tahoma, Arial, sans-serif; margin: 0; background: #f4f6f8; color: #222; }
+  header { background: #1f5f8b; color: #fff; padding: 14px 18px; }
+  header h1 { margin: 0; font-size: 20px; }
+  header small { opacity: .85; }
+  main { padding: 16px; max-width: 1000px; margin: auto; }
+  section { background: #fff; border-radius: 10px; padding: 14px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  h2 { font-size: 17px; margin: 0 0 10px; color: #1f5f8b; }
+  input, select, button { font-size: 15px; padding: 7px 9px; border: 1px solid #bbb; border-radius: 6px; }
+  button { background: #1f5f8b; color: #fff; border: none; cursor: pointer; margin: 2px; }
+  button.danger { background: #b03a2e; }
+  button.light { background: #e8eef3; color: #1f5f8b; }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  th, td { border: 1px solid #ddd; padding: 6px; text-align: center; font-size: 14px; }
+  th { background: #eaf1f6; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+  .muted { color: #777; font-size: 13px; }
+  @media print {
+    header, section.noprint, button { display: none !important; }
+    body { background: #fff; }
+    section { box-shadow: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>جدول حراسة الامتحانات</h1>
+  <small>يعمل بدون إنترنت · البيانات محفوظة على هذا الجهاز</small>
+</header>
+<main>
+
+<section class="noprint">
+  <h2>0 · الترويسة الرسمية</h2>
+  <div class="row">
+    <label style="flex:1">مديرية التربية لولاية: <input id="hWilaya" placeholder="مثال: الجزائر" oninput="saveHeader()" style="width:100%"></label>
+    <label style="flex:1">اسم المؤسسة: <input id="hSchool" placeholder="مثال: متوسطة ..." oninput="saveHeader()" style="width:100%"></label>
+  </div>
+  <div class="row">
+    <label style="flex:1">عنوان الامتحان: <input id="hTitle" placeholder="مثال: امتحانات الفصل الأول" oninput="saveHeader()" style="width:100%"></label>
+    <label style="flex:1">السنة الدراسية: <input id="hYear" placeholder="2026/2027" oninput="saveHeader()" style="width:100%"></label>
+  </div>
+  <p class="muted">تظهر هذه الترويسة أعلى جدول الحراسة عند الطباعة.</p>
+</section>
+
+<section class="noprint">
+  <h2>1 · الأساتذة</h2>
+  <div class="row">
+    <input id="tName" placeholder="اسم الأستاذ" style="flex:2">
+    <input id="tSubject" placeholder="المادة" style="flex:1">
+    <input id="tClasses" placeholder="الشعب التي يدرّسها (مفصولة بفاصلة)" style="flex:1">
+    <button onclick="addTeacher()">إضافة</button>
+  </div>
+  <table id="teacherTable">
+    <thead><tr><th>#</th><th>الاسم</th><th>المادة</th><th>الشعب</th><th>عدد الحراسات</th><th>حذف</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <details style="margin-top:10px">
+    <summary style="cursor:pointer;color:#1f5f8b">استيراد قائمة الأساتذة</summary>
+    <p class="muted">كل سطر يمثل أستاذاً، والأعمدة بالترتيب: <b>الاسم ; المادة ; الشعب</b>. يمكن الفصل بفاصلة أو فاصلة منقوطة أو Tab. يُتجاهل السطر الأول إن كان عناوين أعمدة.</p>
+    <div class="row"><input type="file" id="importFile" accept=".csv,.txt,.tsv" onchange="importFile(this.files[0])"></div>
+    <textarea id="importText" rows="6" style="width:100%;font-size:14px" placeholder="الصق هنا مباشرة من Excel، أو اكتب سطراً لكل أستاذ"></textarea>
+    <div class="row"><button onclick="importText()">استيراد من النص</button></div>
+    <p class="muted">لملف Excel: احفظه بصيغة «CSV UTF-8» ثم اختره من الزر أعلاه. الأسماء المكررة تُتخطى تلقائياً.</p>
+  </details>
+</section>
+
+<section class="noprint">
+  <h2>2 · إعدادات الحراسة</h2>
+  <div class="row">
+    <label>تاريخ البداية: <input type="date" id="startDate"></label>
+    <label>عدد الأيام: <input type="number" id="numDays" min="1" value="5" style="width:70px"></label>
+  </div>
+  <div class="row">
+    <label>عدد القاعات في الفترة: <input type="number" id="numRooms" min="1" value="4" style="width:70px"></label>
+    <label>الأساتذة في القاعة: <input type="number" id="perRoom" min="1" value="2" style="width:70px"></label>
+    <label>الاحتياط: <input type="number" id="reserve" min="0" value="1" style="width:70px"></label>
+  </div>
+  <div class="row">
+    <label><input type="checkbox" id="pMorning" checked> الفترة الصباحية</label>
+    <label><input type="checkbox" id="pEvening"> الفترة المسائية</label>
+  </div>
+  <div class="row">
+    <label style="flex:1">المواد أو الشعب الممتحنة في هذه الفترة (مفصولة بفاصلة): <input id="examSubjects" placeholder="مثال: الرياضيات، 3ت ر" style="width:100%"></label>
+  </div>
+  <p class="muted">الأساتذة الذين مادتهم أو شعبتهم ضمن هذه القائمة لن يُكلَّفوا بالحراسة في الفترة.</p>
+  <div class="row">
+    <button onclick="generate()">توليد الجدول</button>
+    <button class="light" onclick="window.print()">طباعة</button>
+    <button class="light" onclick="exportCSV()">تصدير Excel (CSV)</button>
+    <button class="danger" onclick="clearSchedule()">مسح الجدول</button>
+  </div>
+  <p class="muted">التوزيع يعطي الأولوية للأستاذ الأقل حراسة، ولا يُسند الأستاذ لأكثر من مكان في الفترة نفسها.</p>
+</section>
+
+<section>
+  <h2>3 · جدول الحراسة</h2>
+  <div id="printHeader"></div>
+  <div id="scheduleBox"><p class="muted">لم يتم توليد الجدول بعد.</p></div>
+</section>
+
+</main>
+<script>
+const KEY = "hirasa_data_v1";
+let data = JSON.parse(localStorage.getItem(KEY) || '{"teachers":[],"schedule":null,"settings":{}}');
+
+function save() { localStorage.setItem(KEY, JSON.stringify(data)); }
+
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+function splitList(s) { return String(s||"").split(/[,،]/).map(x => x.trim()).filter(Boolean); }
+
+function isExcluded(t, examSet) {
+  if (examSet.size === 0) return false;
+  if (examSet.has(t.subject)) return true;
+  return splitList(t.classes).some(c => examSet.has(c));
+}
+
+function renderTeachers() {
+  const tb = document.querySelector("#teacherTable tbody");
+  const counts = {};
+  if (data.schedule) for (const d of data.schedule) for (const p of d.periods) for (const id of p.assigned) counts[id] = (counts[id]||0)+1;
+  tb.innerHTML = data.teachers.map((t,i) => `
+    <tr>
+      <td>${i+1}</td>
+      <td>${esc(t.name)}</td>
+      <td>${esc(t.subject||"")}</td>
+      <td>${esc(t.classes||"")}</td>
+      <td>${counts[t.id]||0}</td>
+      <td><button class="danger" onclick="removeTeacher('${t.id}')">حذف</button></td>
+    </tr>`).join("") || `<tr><td colspan="6" class="muted">لا يوجد أساتذة بعد</td></tr>`;
+}
+
+function addTeacher() {
+  const name = document.getElementById("tName").value.trim();
+  const subject = document.getElementById("tSubject").value.trim();
+  const classes = document.getElementById("tClasses").value.trim();
+  if (!name) return alert("أدخل اسم الأستاذ");
+  data.teachers.push({ id: "t" + Date.now() + Math.random().toString(36).slice(2,6), name, subject, classes });
+  document.getElementById("tName").value = "";
+  document.getElementById("tSubject").value = "";
+  document.getElementById("tClasses").value = "";
+  save(); renderTeachers();
+}
+
+function removeTeacher(id) {
+  if (!confirm("حذف هذا الأستاذ؟")) return;
+  data.teachers = data.teachers.filter(t => t.id !== id);
+  save(); renderTeachers();
+}
+
+function generate() {
+  if (data.teachers.length === 0) return alert("أضف الأساتذة أولاً");
+  const start = document.getElementById("startDate").value;
+  if (!start) return alert("اختر تاريخ البداية");
+  const numDays = parseInt(document.getElementById("numDays").value) || 1;
+  const rooms = parseInt(document.getElementById("numRooms").value) || 1;
+  const perRoom = parseInt(document.getElementById("perRoom").value) || 1;
+  const reserve = parseInt(document.getElementById("reserve").value) || 0;
+  const periods = [];
+  if (document.getElementById("pMorning").checked) periods.push("صباحاً");
+  if (document.getElementById("pEvening").checked) periods.push("مساءً");
+  if (periods.length === 0) return alert("اختر فترة واحدة على الأقل");
+
+  const needed = rooms * perRoom + reserve;
+  if (needed > data.teachers.length) {
+    if (!confirm(`المطلوب ${needed} أستاذاً في الفترة الواحدة، والمتوفر ${data.teachers.length}. متابعة بتوزيع ناقص؟`)) return;
+  }
+
+  const examSet = new Set(splitList(document.getElementById("examSubjects").value));
+  const counts = {};
+  data.teachers.forEach(t => counts[t.id] = 0);
+  const schedule = [];
+  const base = new Date(start + "T00:00:00");
+
+  for (let d = 0; d < numDays; d++) {
+    const date = new Date(base); date.setDate(base.getDate() + d);
+    const dayPeriods = [];
+    for (const pName of periods) {
+      // استبعاد أساتذة المادة أو الشعبة الممتحنة، ثم ترتيب الباقين حسب الأقل حراسة
+      const eligible = data.teachers.filter(t => !isExcluded(t, examSet));
+      const ordered = [...eligible].sort((a,b) => counts[a.id]-counts[b.id] || Math.random()-0.5);
+      const assigned = ordered.slice(0, Math.min(needed, ordered.length)).map(t => t.id);
+      assigned.forEach(id => counts[id]++);
+      dayPeriods.push({ name: pName, assigned, rooms, perRoom, reserve, short: eligible.length < needed });
+    }
+    schedule.push({ date: date.toISOString().slice(0,10), periods: dayPeriods });
+  }
+
+  data.schedule = schedule;
+  save(); renderTeachers(); renderSchedule();
+}
+
+function nameOf(id) {
+  const t = data.teachers.find(x => x.id === id);
+  return t ? t.name : "—";
+}
+
+function renderSchedule() {
+  const box = document.getElementById("scheduleBox");
+  if (!data.schedule) { box.innerHTML = '<p class="muted">لم يتم توليد الجدول بعد.</p>'; return; }
+  let html = `<table><thead><tr><th>التاريخ</th><th>الفترة</th><th>القاعات</th><th>الأساتذة المكلفون</th></tr></thead><tbody>`;
+  for (const d of data.schedule) {
+    for (const p of d.periods) {
+      const names = p.assigned.map(nameOf);
+      const roomRows = [];
+      let idx = 0;
+      for (let r = 1; r <= p.rooms; r++) {
+        const group = names.slice(idx, idx + p.perRoom);
+        idx += p.perRoom;
+        roomRows.push(`<div>قاعة ${r}: ${group.map(esc).join("، ") || "—"}</div>`);
+      }
+      const reserveNames = names.slice(idx);
+      if (reserveNames.length) roomRows.push(`<div class="muted">احتياط: ${reserveNames.map(esc).join("، ")}</div>`);
+      if (p.short) roomRows.push(`<div style="color:#b03a2e">⚠ عدد الأساتذة المتاحين غير كافٍ بعد استبعاد المادة/الشعبة الممتحنة</div>`);
+      html += `<tr><td>${d.date}</td><td>${p.name}</td><td colspan="2" style="text-align:right">${roomRows.join("")}</td></tr>`;
+    }
+  }
+  html += "</tbody></table>";
+  box.innerHTML = html;
+}
+
+function clearSchedule() {
+  if (!confirm("مسح الجدول الحالي؟")) return;
+  data.schedule = null; save(); renderTeachers(); renderSchedule();
+}
+
+function exportCSV() {
+  if (!data.schedule) return alert("لا يوجد جدول لتصديره");
+  let rows = [["التاريخ","الفترة","القاعة","الأستاذ"]];
+  for (const d of data.schedule) for (const p of d.periods) {
+    let idx = 0;
+    for (let r = 1; r <= p.rooms; r++) {
+      p.assigned.slice(idx, idx + p.perRoom).forEach(id => rows.push([d.date, p.name, "قاعة "+r, nameOf(id)]));
+      idx += p.perRoom;
+    }
+    p.assigned.slice(idx).forEach(id => rows.push([d.date, p.name, "احتياط", nameOf(id)]));
+  }
+  const csv = "\uFEFF" + rows.map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(",")).join("\n");
+  const blob = new Blob([csv], {type: "text/csv;charset=utf-8"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "hirasa.csv";
+  a.click();
+}
+
+function saveHeader() {
+  data.header = {
+    wilaya: document.getElementById("hWilaya").value.trim(),
+    school: document.getElementById("hSchool").value.trim(),
+    title: document.getElementById("hTitle").value.trim(),
+    year: document.getElementById("hYear").value.trim()
+  };
+  save(); renderHeader();
+}
+
+function loadHeader() {
+  const h = data.header || {};
+  document.getElementById("hWilaya").value = h.wilaya || "";
+  document.getElementById("hSchool").value = h.school || "";
+  document.getElementById("hTitle").value = h.title || "";
+  document.getElementById("hYear").value = h.year || "";
+  renderHeader();
+}
+
+function renderHeader() {
+  const h = data.header || {};
+  document.getElementById("printHeader").innerHTML = `
+    <div style="text-align:center;line-height:1.9;border-bottom:2px solid #1f5f8b;padding-bottom:8px;margin-bottom:12px">
+      <div style="font-weight:bold">الجمهورية الجزائرية الديمقراطية الشعبية</div>
+      <div>وزارة التربية الوطنية</div>
+      <div>مديرية التربية لولاية <b>${esc(h.wilaya || "................................")}</b></div>
+      <div>المؤسسة: <b>${esc(h.school || "................................")}</b></div>
+      <div style="font-size:18px;font-weight:bold;margin-top:6px;color:#1f5f8b">${esc(h.title || "جدول حراسة الامتحانات")}</div>
+      ${h.year ? `<div>السنة الدراسية: ${esc(h.year)}</div>` : ""}
+    </div>`;
+}
+
+function parseTeachers(text) {
+  const out = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    const cells = line.split(/\t|[;,]/).map(c => c.trim().replace(/^"|"$/g, ""));
+    const name = cells[0];
+    if (!name) continue;
+    if (/^(الاسم|اسم|name)$/i.test(name)) continue;
+    out.push({ name, subject: cells[1] || "", classes: cells[2] || "" });
+  }
+  return out;
+}
+
+function addImported(list) {
+  const existing = new Set(data.teachers.map(t => t.name));
+  let added = 0, skipped = 0;
+  for (const t of list) {
+    if (existing.has(t.name)) { skipped++; continue; }
+    data.teachers.push({ id: "t" + Date.now() + Math.random().toString(36).slice(2,8), ...t });
+    existing.add(t.name); added++;
+  }
+  save(); renderTeachers();
+  alert(`تمت إضافة ${added} أستاذاً${skipped ? ` وتخطي ${skipped} مكرراً` : ""}`);
+}
+
+function importText() {
+  const list = parseTeachers(document.getElementById("importText").value);
+  if (!list.length) return alert("لم يتم العثور على أسماء. تحقق من الصيغة.");
+  addImported(list);
+  document.getElementById("importText").value = "";
+}
+
+function importFile(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const list = parseTeachers(String(e.target.result).replace(/^﻿/, ""));
+    if (!list.length) return alert("الملف فارغ أو صيغته غير مدعومة");
+    addImported(list);
+    document.getElementById("importFile").value = "";
+  };
+  reader.readAsText(file, "UTF-8");
+}
+
+loadHeader();
+renderTeachers();
+renderSchedule();
+</script>
+</body>
+</html>
