@@ -3,6 +3,8 @@
 واجهة سطح المكتب لجدول حراسة الامتحانات (Tkinter).
 تشغيل: python hirasa_app.py
 """
+import os
+import sys
 import tkinter as tk
 from dataclasses import asdict
 from datetime import date
@@ -18,6 +20,7 @@ class App(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title("جدول حراسة الامتحانات")
+        self._set_icon()
         self.geometry("1000x660")
         self.minsize(860, 560)
         self.option_add("*Font", FONT)
@@ -51,6 +54,14 @@ class App(tk.Tk):
         self.rebuild_days()
 
         self.protocol("WM_DELETE_WINDOW", self.on_close)
+
+    def _set_icon(self):
+        """يضبط أيقونة النافذة. إن لم يُعثر على الملف يكمل التطبيق بالأيقونة الافتراضية."""
+        base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+        try:
+            self.iconbitmap(os.path.join(base, "app.ico"))
+        except tk.TclError:
+            pass
 
     # ------------------------------------------------------------------ الحفظ
     def save(self):

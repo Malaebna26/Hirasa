@@ -26,3 +26,7 @@ python -m unittest test_core -v
 - `hirasa_app.py`: الواجهة الرسومية.
 - `test_core.py`: اختبارات المنطق.
 - `check_arabic_display.py`: اختبار سريع لعرض العربية على جهازك.
+
+## تثبيت الاختصار على سطح المكتب
+بعد بناء `dist\HirasaSetup.exe` شغّل `install_desktop.bat`. سينسخ البرنامج إلى `%LOCALAPPDATA%\Hirasa`
+وينشئ اختصار «جدول الحراسة» على سطح المكتب بالأيقونة. البيانات تبقى في `HirasaData` دون تغيير.

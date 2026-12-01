@@ -6,11 +6,12 @@ if errorlevel 1 goto fail
 echo [2/3] تشغيل الاختبارات...
 python -m unittest test_core
 if errorlevel 1 goto fail
-echo [3/3] بناء البرنامج...
-python -m PyInstaller --noconfirm --onefile --windowed --name HirasaSetup hirasa_app.py
+echo [3/3] بناء البرنامج مع الأيقونة...
+python -m PyInstaller --noconfirm --onefile --windowed --name HirasaSetup --icon app.ico --add-data "app.ico;." hirasa_app.py
 if errorlevel 1 goto fail
 echo.
 echo تم البناء بنجاح: dist\HirasaSetup.exe
+echo لتثبيته على سطح المكتب شغّل: install_desktop.bat
 pause
 exit /b 0
 
