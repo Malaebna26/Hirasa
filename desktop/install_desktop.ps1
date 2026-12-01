@@ -15,7 +15,7 @@ Copy-Item $exeSrc (Join-Path $installDir "HirasaSetup.exe") -Force
 if (Test-Path $icoSrc) { Copy-Item $icoSrc (Join-Path $installDir "app.ico") -Force }
 
 $desktop = [Environment]::GetFolderPath("Desktop")
-$lnkPath = Join-Path $desktop "جدول الحراسة.lnk"
+$lnkPath = Join-Path $desktop "Hirasa Invigilation.lnk"
 $shell = New-Object -ComObject WScript.Shell
 $lnk = $shell.CreateShortcut($lnkPath)
 $lnk.TargetPath       = Join-Path $installDir "HirasaSetup.exe"
@@ -24,5 +24,5 @@ $lnk.Description      = "جدول حراسة الامتحانات (يعمل بد
 $lnk.IconLocation     = (Join-Path $installDir "app.ico") + ",0"
 $lnk.Save()
 
-Write-Host "تم التثبيت. الاختصار على سطح المكتب: جدول الحراسة" -ForegroundColor Green
+Write-Host "Installed. Shortcut on Desktop: Hirasa Invigilation" -ForegroundColor Green
 Write-Host "البيانات تبقى في المجلد: $env:USERPROFILE\HirasaData"
